@@ -15,7 +15,7 @@ input_queue_name = "input"
 output_queue_name = "output"
 
 # Function to initialize the agent client and the tools Azure Functions that the agent can use
-def initialize_client():
+def initialize_client_and_agent():
     # Create a project client using the project endpoint from local.settings.json
     # Check if we have a user-assigned managed identity client ID
     managed_identity_client_id = os.environ.get("PROJECT_ENDPOINT__clientId")
@@ -68,22 +68,35 @@ def initialize_client():
     )
     logging.info(f"Created agent, agent ID: {agent.id}")
 
-    # Create a thread
-    thread = project_client.agents.threads.create()
-    logging.info(f"Created thread, thread ID: {thread.id}")
-
-    return project_client, thread, agent
+    return project_client, agent
 
 @app.route(route="prompt", auth_level=func.AuthLevel.FUNCTION)
 def prompt(req: func.HttpRequest) -> func.HttpResponse:
     logging.info('Python HTTP trigger function processed a request.')
 
-    # Get the prompt from the request body
+    # Get the prompt and optional thread_id from the request body
     req_body = req.get_json()
     prompt = req_body.get('Prompt')
+    thread_id = req_body.get('ThreadId')
 
     # Initialize the agent client
-    project_client, thread, agent = initialize_client()
+    project_client, agent = initialize_client_and_agent()
+
+    # Use existing thread if thread_id is provided, otherwise create a new one
+    if thread_id:
+        try:
+            # Verify the thread exists by attempting to get it
+            thread = project_client.agents.threads.get(thread_id=thread_id)
+            logging.info(f"Using existing thread: {thread_id}")
+        except Exception as e:
+            logging.warning(f"Could not find thread {thread_id}: {e}")
+            # Create a new thread if the specified one doesn't exist
+            thread = project_client.agents.threads.create()
+            logging.info(f"Created new thread: {thread.id}")
+    else:
+        # Create a new thread
+        thread = project_client.agents.threads.create()
+        logging.info(f"Created new thread: {thread.id}")
 
     try:
         # Send the prompt to the agent
@@ -123,6 +136,12 @@ def prompt(req: func.HttpRequest) -> func.HttpResponse:
         # Prepare response (moved outside of try-finally to use the last_msg variable)
         response_text = last_msg.text.value if last_msg else "No response from agent"
         
+        # Prepare response with thread_id
+        response_data = {
+            "response": response_text,
+            "ThreadId": thread.id
+        }
+        
     finally:
         # Delete the agent once done - this will execute regardless of success or exceptions
         try:
@@ -132,7 +151,7 @@ def prompt(req: func.HttpRequest) -> func.HttpResponse:
         except Exception as cleanup_error:
             logging.error(f"Error cleaning up agent: {cleanup_error}")
 
-    return func.HttpResponse(response_text)
+    return func.HttpResponse(json.dumps(response_data, ensure_ascii=False), mimetype="application/json")
 
 # Function to get the weather
 @app.function_name(name="GetWeather")
