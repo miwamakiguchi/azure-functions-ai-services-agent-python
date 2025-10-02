@@ -1,0 +1,175 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Azure Functions Vector Search API",
+    "description": "API for Azure Functions with vector search capability using Qdrant",
+    "version": "1.0.0",
+    "contact": {
+      "name": "API Support"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://{fill-me}.azurewebsites.net/api",
+      "description": "Production server"
+    }
+  ],
+  "paths": {
+    "/vector_search": {
+      "post": {
+        "summary": "Perform vector search",
+        "description": "Perform vector search in Qdrant collection for semantic document retrieval",
+        "operationId": "vectorSearch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "query"
+                ],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "Search query text for semantic search",
+                    "example": "What is the weather like?"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful vector search response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "description": "Search results",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Document ID"
+                          },
+                          "score": {
+                            "type": "number",
+                            "description": "Similarity score"
+                          },
+                          "payload": {
+                            "type": "object",
+                            "description": "Document payload"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "success_response": {
+                    "summary": "Successful vector search response",
+                    "value": {
+                      "results": [
+                        {
+                          "id": "doc1",
+                          "score": 0.95,
+                          "payload": {
+                            "text": "Sample document text",
+                            "metadata": {}
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - missing or invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Missing required parameter: query"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - invalid or missing function code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Unauthorized access"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "example": "Internal server error"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "FunctionCode": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "code",
+        "description": "Azure Function authorization code"
+      },
+      "FunctionCode2": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "collection",
+        "description": "Collection name in Qdrant"
+      },
+      "FunctionCode3": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "folder_id",
+        "description": "Folder ID in Qdrant"
+      }
+    }
+  },
+  "security": [
+    {
+      "FunctionCode": [],
+      "FunctionCode2": [],
+      "FunctionCode3": []
+    }
+  ]
+}
